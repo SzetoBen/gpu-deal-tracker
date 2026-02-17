@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GPU Deal Tracker</title>
+  <style>
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a2e;
+      --surface-hover: #222244;
+      --accent: #00d4ff;
+      --accent-dim: #0097b2;
+      --green: #00e676;
+      --red: #ff5252;
+      --yellow: #ffd740;
+      --text: #e0e0e0;
+      --text-dim: #888;
+      --border: #2a2a4a;
+      --radius: 12px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .header h1 {
+      font-size: 24px;
+      font-weight: 700;
+    }
+
+    .header h1 span { color: var(--accent); }
+
+    .header-actions { display: flex; gap: 12px; }
+
+    .btn {
+      background: var(--accent);
+      color: #000;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+
+    .btn:hover { background: var(--accent-dim); color: #fff; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+    .btn-danger { background: var(--red); }
+    .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 24px;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+    }
+
+    .stat-card .label { color: var(--text-dim); font-size: 13px; margin-bottom: 4px; }
+    .stat-card .value { font-size: 28px; font-weight: 700; }
+    .stat-card .value.green { color: var(--green); }
+    .stat-card .value.accent { color: var(--accent); }
+
+    .product-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+      gap: 16px;
+    }
+
+    .product-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .product-card:hover { border-color: var(--accent); }
+
+    .product-card .card-header {
+      padding: 16px;
+      display: flex;
+      gap: 12px;
+    }
+
+    .product-card .product-img {
+      width: 80px;
+      height: 80px;
+      object-fit: contain;
+      background: #fff;
+      border-radius: 8px;
+      flex-shrink: 0;
+    }
+
+    .product-card .product-img-placeholder {
+      width: 80px;
+      height: 80px;
+      background: var(--border);
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 32px;
+      flex-shrink: 0;
+    }
+
+    .product-info { flex: 1; min-width: 0; }
+    .product-info .name {
+      font-weight: 600;
+      font-size: 14px;
+      line-height: 1.3;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .product-info .retailer {
+      font-size: 12px;
+      color: var(--text-dim);
+      margin-top: 4px;
+    }
+
+    .product-info .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .product-info .price {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--green);
+    }
+
+    .product-info .lowest {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .stock-badge {
+      font-size: 11px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .stock-badge.in-stock { background: rgba(0, 230, 118, 0.15); color: var(--green); }
+    .stock-badge.out-of-stock { background: rgba(255, 82, 82, 0.15); color: var(--red); }
+
+    .card-chart {
+      padding: 0 16px;
+      height: 80px;
+    }
+
+    .card-actions {
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .card-actions .last-checked {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    /* Modal */
+    .modal-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      z-index: 100;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .modal-overlay.active { display: flex; }
+
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      width: 90%;
+      max-width: 500px;
+    }
+
+    .modal h2 { margin-bottom: 16px; font-size: 18px; }
+
+    .modal input, .modal select {
+      width: 100%;
+      padding: 10px 14px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+
+    .modal input:focus, .modal select:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .modal label {
+      font-size: 13px;
+      color: var(--text-dim);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: flex-end;
+      margin-top: 16px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 80px 20px;
+      color: var(--text-dim);
+    }
+
+    .empty-state .icon { font-size: 64px; margin-bottom: 16px; }
+    .empty-state h2 { color: var(--text); margin-bottom: 8px; }
+
+    .toast {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      padding: 12px 20px;
+      font-size: 14px;
+      z-index: 200;
+      animation: slideIn 0.3s ease;
+    }
+
+    @keyframes slideIn {
+      from { transform: translateY(20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <h1>🖥️ <span>GPU</span> Deal Tracker</h1>
+    <div class="header-actions">
+      <button class="btn btn-outline" onclick="scrapeAllNow()">🔄 Refresh Prices</button>
+      <button class="btn" onclick="openAddModal()">+ Track Product</button>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="stats" id="stats">
+      <div class="stat-card">
+        <div class="label">Products Tracked</div>
+        <div class="value accent" id="stat-count">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">At Lowest Price</div>
+        <div class="value green" id="stat-lowest">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Active Alerts</div>
+        <div class="value" id="stat-alerts">0</div>
+      </div>
+      <div class="stat-card">
+        <div class="label">Last Checked</div>
+        <div class="value" id="stat-last-check" style="font-size:16px">Never</div>
+      </div>
+    </div>
+
+    <div class="product-grid" id="product-grid"></div>
+
+    <div class="empty-state" id="empty-state" style="display:none">
+      <div class="icon">🖥️</div>
+      <h2>No products tracked yet</h2>
+      <p>Add a product URL from Amazon, Newegg, or Best Buy to start tracking prices.</p>
+      <br>
+      <button class="btn" onclick="openAddModal()">+ Track Your First Product</button>
+    </div>
+  </div>
+
+  <!-- Add Product Modal -->
+  <div class="modal-overlay" id="add-modal">
+    <div class="modal">
+      <h2>Track a Product</h2>
+      <label>Product URL</label>
+      <input type="url" id="product-url" placeholder="https://www.amazon.com/dp/..." />
+      <p style="font-size:12px;color:var(--text-dim)">Supports Amazon, Newegg, and Best Buy product pages</p>
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeAddModal()">Cancel</button>
+        <button class="btn" onclick="addProduct()" id="add-btn">Track Product</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Alert Modal -->
+  <div class="modal-overlay" id="alert-modal">
+    <div class="modal">
+      <h2>Set Price Alert</h2>
+      <input type="hidden" id="alert-product-id" />
+      <label>Alert me when price drops to</label>
+      <input type="number" id="alert-price" placeholder="499.99" step="0.01" />
+      <div class="modal-actions">
+        <button class="btn btn-outline" onclick="closeAlertModal()">Cancel</button>
+        <button class="btn" onclick="createAlert()">Set Alert</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API = window.location.origin + '/api';
+
+    async function loadProducts() {
+      try {
+        const res = await fetch(`${API}/products`);
+        const { products } = await res.json();
+        renderProducts(products);
+      } catch (err) {
+        console.error('Failed to load products:', err);
+      }
+    }
+
+    async function loadAlerts() {
+      try {
+        const res = await fetch(`${API}/alerts`);
+        const { alerts } = await res.json();
+        document.getElementById('stat-alerts').textContent = alerts.length;
+      } catch (err) { /* ignore */ }
+    }
+
+    function renderProducts(products) {
+      const grid = document.getElementById('product-grid');
+      const empty = document.getElementById('empty-state');
+
+      document.getElementById('stat-count').textContent = products.length;
+
+      const atLowest = products.filter(p => p.currentPrice && p.lowestPrice && p.currentPrice <= p.lowestPrice).length;
+      document.getElementById('stat-lowest').textContent = atLowest;
+
+      if (products.length > 0 && products[0].lastChecked) {
+        const d = new Date(products[0].lastChecked + 'Z');
+        document.getElementById('stat-last-check').textContent = d.toLocaleString();
+      }
+
+      if (products.length === 0) {
+        grid.style.display = 'none';
+        empty.style.display = 'block';
+        return;
+      }
+
+      grid.style.display = 'grid';
+      empty.style.display = 'none';
+
+      grid.innerHTML = products.map(p => `
+        <div class="product-card">
+          <div class="card-header">
+            ${p.image_url
+              ? `<img class="product-img" src="${p.image_url}" alt="" />`
+              : `<div class="product-img-placeholder">🖥️</div>`
+            }
+            <div class="product-info">
+              <div class="name">${escHtml(p.name)}</div>
+              <div class="retailer">${retailerLabel(p.retailer)}
+                ${p.inStock !== null
+                  ? p.inStock
+                    ? '<span class="stock-badge in-stock">In Stock</span>'
+                    : '<span class="stock-badge out-of-stock">Out of Stock</span>'
+                  : ''}
+              </div>
+              <div class="price-row">
+                ${p.currentPrice
+                  ? `<span class="price">$${p.currentPrice.toFixed(2)}</span>`
+                  : '<span class="price" style="color:var(--text-dim)">—</span>'}
+                ${p.lowestPrice
+                  ? `<span class="lowest">Lowest: $${p.lowestPrice.toFixed(2)}</span>`
+                  : ''}
+              </div>
+            </div>
+          </div>
+          <div class="card-actions">
+            <span class="last-checked">${p.lastChecked ? 'Checked: ' + new Date(p.lastChecked + 'Z').toLocaleString() : 'Not yet checked'}</span>
+            <div style="display:flex;gap:6px">
+              <button class="btn btn-outline btn-sm" onclick="openAlertModal(${p.id})">🔔</button>
+              <a href="${p.url}" target="_blank" class="btn btn-outline btn-sm">🔗</a>
+              <button class="btn btn-sm btn-outline" onclick="refreshProduct(${p.id})">🔄</button>
+              <button class="btn btn-sm btn-outline" style="color:var(--red)" onclick="removeProduct(${p.id})">✕</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function retailerLabel(r) {
+      const labels = { amazon: '🅰️ Amazon', newegg: '🥚 Newegg', bestbuy: '🏷️ Best Buy' };
+      return labels[r] || r;
+    }
+
+    function escHtml(str) {
+      const div = document.createElement('div');
+      div.textContent = str;
+      return div.innerHTML;
+    }
+
+    // Add product
+    function openAddModal() {
+      document.getElementById('add-modal').classList.add('active');
+      document.getElementById('product-url').value = '';
+      document.getElementById('product-url').focus();
+    }
+
+    function closeAddModal() {
+      document.getElementById('add-modal').classList.remove('active');
+    }
+
+    async function addProduct() {
+      const url = document.getElementById('product-url').value.trim();
+      if (!url) return;
+
+      const btn = document.getElementById('add-btn');
+      btn.textContent = 'Adding...';
+      btn.disabled = true;
+
+      try {
+        const res = await fetch(`${API}/products`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url }),
+        });
+
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+
+        closeAddModal();
+        showToast(data.isNew ? '✅ Product added and price fetched!' : 'ℹ️ Already tracking this product');
+        loadProducts();
+      } catch (err) {
+        showToast('❌ ' + err.message);
+      } finally {
+        btn.textContent = 'Track Product';
+        btn.disabled = false;
+      }
+    }
+
+    // Alert
+    function openAlertModal(productId) {
+      document.getElementById('alert-modal').classList.add('active');
+      document.getElementById('alert-product-id').value = productId;
+      document.getElementById('alert-price').value = '';
+      document.getElementById('alert-price').focus();
+    }
+
+    function closeAlertModal() {
+      document.getElementById('alert-modal').classList.remove('active');
+    }
+
+    async function createAlert() {
+      const productId = document.getElementById('alert-product-id').value;
+      const targetPrice = document.getElementById('alert-price').value;
+      if (!targetPrice) return;
+
+      try {
+        const res = await fetch(`${API}/products/${productId}/alerts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ targetPrice }),
+        });
+        if (!res.ok) throw new Error('Failed to create alert');
+
+        closeAlertModal();
+        showToast('🔔 Alert set!');
+        loadAlerts();
+      } catch (err) {
+        showToast('❌ ' + err.message);
+      }
+    }
+
+    async function removeProduct(id) {
+      if (!confirm('Stop tracking this product?')) return;
+      try {
+        await fetch(`${API}/products/${id}`, { method: 'DELETE' });
+        showToast('🗑️ Product removed');
+        loadProducts();
+      } catch (err) {
+        showToast('❌ Failed to remove');
+      }
+    }
+
+    async function refreshProduct(id) {
+      showToast('🔄 Refreshing price...');
+      try {
+        await fetch(`${API}/products/${id}/scrape`, { method: 'POST' });
+        loadProducts();
+        showToast('✅ Price updated');
+      } catch (err) {
+        showToast('❌ Scrape failed');
+      }
+    }
+
+    async function scrapeAllNow() {
+      showToast('🔄 Refreshing all prices... this may take a minute');
+      // Trigger individual scrapes for each product
+      try {
+        const res = await fetch(`${API}/products`);
+        const { products } = await res.json();
+        for (const p of products) {
+          await fetch(`${API}/products/${p.id}/scrape`, { method: 'POST' });
+        }
+        loadProducts();
+        showToast('✅ All prices updated');
+      } catch (err) {
+        showToast('❌ Refresh failed');
+      }
+    }
+
+    function showToast(msg) {
+      const existing = document.querySelector('.toast');
+      if (existing) existing.remove();
+
+      const toast = document.createElement('div');
+      toast.className = 'toast';
+      toast.textContent = msg;
+      document.body.appendChild(toast);
+      setTimeout(() => toast.remove(), 3000);
+    }
+
+    // Allow Enter key in URL input
+    document.getElementById('product-url')?.addEventListener('keydown', e => {
+      if (e.key === 'Enter') addProduct();
+    });
+
+    // Initial load
+    loadProducts();
+    loadAlerts();
+
+    // Auto-refresh every 5 minutes
+    setInterval(() => { loadProducts(); loadAlerts(); }, 5 * 60 * 1000);
+  </script>
+</body>
+</html>
